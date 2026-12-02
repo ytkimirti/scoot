@@ -36,17 +36,20 @@ struct Mouse {
         event?.post(tap: .cghidEventTap)
     }
 
-    func click(button: Mouse.Button) {
-        pressDown(button)
+    /// Clicks where the pointer is, or at `point` (AppKit coordinates): a
+    /// pointer move posted just before may not have landed yet.
+    func click(button: Mouse.Button, at point: CGPoint? = nil) {
+        let location = point?.convertToCG()
+        pressDown(button, at: location)
         usleep(10000)
-        release(button)
+        release(button, at: location)
     }
 
-    func pressDown(_ button: Mouse.Button) {
+    func pressDown(_ button: Mouse.Button, at location: CGPoint? = nil) {
         CGEvent(
             mouseEventSource: nil,
             mouseType: button.cgEventType(for: .down),
-            mouseCursorPosition: currentLocation,
+            mouseCursorPosition: location ?? currentLocation,
             mouseButton: button.cgMouseButton
         )?.post(tap: .cghidEventTap)
     }
@@ -60,11 +63,11 @@ struct Mouse {
         )?.post(tap: .cghidEventTap)
     }
 
-    func release(_ button: Mouse.Button) {
+    func release(_ button: Mouse.Button, at location: CGPoint? = nil) {
         CGEvent(
             mouseEventSource: nil,
             mouseType: button.cgEventType(for: .up),
-            mouseCursorPosition: currentLocation,
+            mouseCursorPosition: location ?? currentLocation,
             mouseButton: button.cgMouseButton
         )?.post(tap: .cghidEventTap)
     }

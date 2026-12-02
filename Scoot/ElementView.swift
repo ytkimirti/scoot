@@ -26,11 +26,15 @@ class ElementView: NSView {
         let font = NSFont.systemFont(ofSize: fontSize, weight: .bold)
         let typed = String(viewController.keyboardInputWindow?.currentSequence ?? []).uppercased()
 
-        // Contrast slider: positive values make labels more opaque, negative more see-through.
-        let fillAlpha = min(1, max(0.6, viewController.elementLabelBackgroundAlphaComponent + 0.1))
+        // The contrast setting sets how opaque labels are; never so faint they can't be read.
+        let fillAlpha = min(1, max(0.3, viewController.elementLabelBackgroundAlphaComponent + 0.1))
         let fill = UserSettings.shared.primaryColor.withAlphaComponent(fillAlpha)
-        let text = NSColor.black.withAlphaComponent(0.88)
-        let dimmed = NSColor.black.withAlphaComponent(0.3)
+        // Dark text on a light highlight colour, light text on a dark one.
+        let rgb = UserSettings.shared.primaryColor.usingColorSpace(.sRGB)
+        let luminance = rgb.map { 0.299 * $0.redComponent + 0.587 * $0.greenComponent + 0.114 * $0.blueComponent } ?? 1
+        let ink: NSColor = luminance > 0.55 ? .black : .white
+        let text = ink.withAlphaComponent(0.88)
+        let dimmed = ink.withAlphaComponent(0.35)
 
         let padding = CGSize(width: max(3, fontSize * 0.35), height: max(1, fontSize * 0.12))
         let radius = max(3, fontSize * 0.3)

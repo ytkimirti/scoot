@@ -41,18 +41,24 @@ extension KeyboardInputWindow {
 
         // FIXME: this logic would be better encoded as a state machine.
 
-        if let tree = currentTree, modifiers.isEmpty && characters.count == 1 && !isReserved(character, or: event.keyCode) && !mode.isCharacterSpecial(character) {
+        // Shift on a label's last letter moves the pointer without clicking,
+        // to right-click (]), double-click (\) or drag (=) the element instead.
+        let shifted = modifiers == .shift
+        let labelCharacter = shifted ? Character(String(character).lowercased()) : character
 
-            if let nextNode = (currentNode ?? tree.root).step(by: character) {
+        if let tree = currentTree, (modifiers.isEmpty || shifted) && characters.count == 1 && !isReserved(labelCharacter, or: event.keyCode) && !mode.isCharacterSpecial(labelCharacter) {
+
+            if let nextNode = (currentNode ?? tree.root).step(by: labelCharacter) {
                 if nextNode.isLeaf , let rect = nextNode.value {
-                    mouse.move(to: CGPoint(x: rect.midX, y: rect.midY))
+                    let target = CGPoint(x: rect.midX, y: rect.midY)
+                    mouse.move(to: target)
                     currentNode = nil
-                    if activeJumpMode == .element {
+                    if activeJumpMode == .element && !shifted {
                         // A label names a button: click it right away, like
                         // Homerow and Vimium. Grid cells only move the pointer.
                         appDelegate?.bringToBackground()
                         usleep(10000)
-                        mouse.click(button: .left)
+                        mouse.click(button: .left, at: target)
                     } else {
                         flashFeedback(at: rect, duration: 1.4)
                     }
