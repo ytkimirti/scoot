@@ -41,19 +41,18 @@ extension KeyboardInputWindow {
 
         // FIXME: this logic would be better encoded as a state machine.
 
-        // In element mode, Shift on a label's last letter moves the pointer
-        // without clicking, to right-click (]), double-click (\) or drag (=)
-        // the element instead. Any other Shift+letter keeps its meaning
-        // (Emacs mode scrolls with Shift+P/N/B/F).
-        let labelCharacter = modifiers == .shift ? Character(String(character).lowercased()) : character
-        let moveOnly = modifiers == .shift && activeJumpMode == .element
-            && ((currentNode ?? currentTree?.root)?.step(by: labelCharacter)?.isLeaf ?? false)
+        if activeJumpMode == .element && modifiers.isEmpty && Int(event.keyCode) == kVK_Space && !isWalkingDecisionTree {
+            moveOnlyNextLabel.toggle()
+            redrawJumpViews()
+            return
+        }
 
-        if let tree = currentTree, (modifiers.isEmpty || moveOnly) && characters.count == 1 && !isReserved(labelCharacter, or: event.keyCode) && !mode.isCharacterSpecial(labelCharacter) {
+        if let tree = currentTree, modifiers.isEmpty && characters.count == 1 && !isReserved(character, or: event.keyCode) && !mode.isCharacterSpecial(character) {
 
-            if let nextNode = (currentNode ?? tree.root).step(by: labelCharacter) {
+            if let nextNode = (currentNode ?? tree.root).step(by: character) {
                 if nextNode.isLeaf , let rect = nextNode.value {
                     let target = CGPoint(x: rect.midX, y: rect.midY)
+                    let moveOnly = moveOnlyNextLabel
                     mouse.move(to: target)
                     currentNode = nil
                     if activeJumpMode == .element && !moveOnly && !isHoldingDownLeftMouseButton {

@@ -52,6 +52,7 @@ class KeyboardInputWindow: TransparentWindow {
                 currentSequence.append(currentNode.label)
             } else {
                 currentSequence = []
+                moveOnlyNextLabel = false
             }
             redrawJumpViews()
         }
@@ -66,6 +67,11 @@ class KeyboardInputWindow: TransparentWindow {
     }
 
     var isHoldingDownLeftMouseButton = false
+
+    /// Element mode: Space before a label moves the pointer there without
+    /// clicking, so the element can be right-clicked (]), double-clicked (\)
+    /// or dragged (=). Cleared once a label completes or is cancelled.
+    var moveOnlyNextLabel = false
 
     var scrollEventMonitor: Any?
 

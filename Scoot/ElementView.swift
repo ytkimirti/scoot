@@ -26,11 +26,13 @@ class ElementView: NSView {
         let font = NSFont.systemFont(ofSize: fontSize, weight: .bold)
         let typed = String(viewController.keyboardInputWindow?.currentSequence ?? []).uppercased()
 
+        // White labels: Space was pressed, the next label moves without clicking.
+        let base = viewController.keyboardInputWindow?.moveOnlyNextLabel == true ? NSColor.white : UserSettings.shared.primaryColor
         // The contrast setting sets how opaque labels are; never so faint they can't be read.
         let fillAlpha = min(1, max(0.3, viewController.elementLabelBackgroundAlphaComponent + 0.1))
-        let fill = UserSettings.shared.primaryColor.withAlphaComponent(fillAlpha)
+        let fill = base.withAlphaComponent(fillAlpha)
         // Dark text on a light highlight colour, light text on a dark one.
-        let rgb = UserSettings.shared.primaryColor.usingColorSpace(.sRGB)
+        let rgb = base.usingColorSpace(.sRGB)
         let luminance = rgb.map { 0.299 * $0.redComponent + 0.587 * $0.greenComponent + 0.114 * $0.blueComponent } ?? 1
         let ink: NSColor = luminance > 0.55 ? .black : .white
         let text = ink.withAlphaComponent(0.88)
