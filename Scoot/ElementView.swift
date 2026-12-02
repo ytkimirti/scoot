@@ -1,5 +1,11 @@
 import Cocoa
 
+/// Draws one small rounded label per clickable element, pinned to the
+/// element's left edge, in the style of Homerow and Vimium. Nothing else is
+/// drawn: the app underneath stays fully readable.
+///
+/// While a sequence is being typed, labels that cannot match any more are
+/// hidden, and the already-typed prefix of the remaining labels is dimmed.
 class ElementView: NSView {
 
     weak var viewController: JumpViewController!
@@ -11,92 +17,68 @@ class ElementView: NSView {
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
 
-        guard let elements = viewController?.elements else {
+        guard let elements = viewController?.elements,
+              let ctx = NSGraphicsContext.current?.cgContext else {
             return
-        }
-
-        guard let ctx = NSGraphicsContext.current else {
-            return
-        }
-
-        ctx.cgContext.setFillColor(
-            NSColor.black.withAlphaComponent(
-                viewController.elementBackgroundAlphaComponent
-            ).cgColor)
-
-        for (element, _) in elements {
-            ctx.cgContext.fill(element.windowRect)
         }
 
         let fontSize = UserSettings.shared.elementViewFontSize
-        let font = NSFont.monospacedSystemFont(ofSize: fontSize, weight: .medium)
+        let font = NSFont.systemFont(ofSize: fontSize, weight: .bold)
+        let typed = String(viewController.keyboardInputWindow?.currentSequence ?? []).uppercased()
 
-        let paragraphStyle = NSMutableParagraphStyle()
-        paragraphStyle.alignment = .center
+        // Contrast slider: positive values make labels more opaque, negative more see-through.
+        let fillAlpha = min(1, max(0.6, viewController.elementLabelBackgroundAlphaComponent + 0.1))
+        let fill = UserSettings.shared.primaryColor.withAlphaComponent(fillAlpha)
+        let text = NSColor.black.withAlphaComponent(0.88)
+        let dimmed = NSColor.black.withAlphaComponent(0.3)
 
-        let foregroundColor = UserSettings.shared.primaryColor.withAlphaComponent(
-            viewController.elementLabelAlphaComponent
-        )
-
-        let backgroundColor = NSColor.black.withAlphaComponent(
-            viewController.elementLabelBackgroundAlphaComponent
-        )
-
-        let attrs: [NSAttributedString.Key: Any] = [
-            .font: font,
-            .foregroundColor: foregroundColor,
-            .backgroundColor: backgroundColor,
-            .paragraphStyle: paragraphStyle,
-        ]
-
-        let currentSequence = String(viewController.keyboardInputWindow?.currentSequence ?? [])
+        let padding = CGSize(width: max(3, fontSize * 0.35), height: max(1, fontSize * 0.12))
+        let radius = max(3, fontSize * 0.3)
 
         for (element, sequence) in elements {
-            let rect = element.windowRect
-
-            let text = sequence
-            let string = NSMutableAttributedString(string: text)
-
-            string.addAttributes(attrs, range: NSRange(text.startIndex..., in: text))
-
-            if !currentSequence.isEmpty {
-                if let range = text.range(of: currentSequence),
-                   text.distance(from: text.startIndex, to: range.lowerBound) == 0  {
-                    string.addAttribute(.foregroundColor,
-                                        value: foregroundColor.withAlphaComponent(0.5),
-                                        range: NSRange(range, in: text))
-                } else {
-                    string.addAttribute(.foregroundColor,
-                                        value: foregroundColor.withAlphaComponent(0.1),
-                                        range: NSRange(text.startIndex..., in: text))
-                }
+            let label = sequence.uppercased()
+            if !typed.isEmpty && !label.hasPrefix(typed) {
+                continue
             }
 
-            let boundingRect = string.boundingRect(
-                with: rect.size,
-                options: .usesLineFragmentOrigin
-            ).integral
+            let string = NSMutableAttributedString(string: label, attributes: [
+                .font: font,
+                .foregroundColor: text,
+                .kern: fontSize * 0.04,
+            ])
+            if !typed.isEmpty {
+                string.addAttribute(.foregroundColor, value: dimmed, range: NSRange(location: 0, length: typed.count))
+            }
 
-            let textHeight = boundingRect.height
+            let textSize = string.size()
+            let size = CGSize(width: ceil(textSize.width + padding.width * 2),
+                              height: ceil(textSize.height + padding.height * 2))
 
-            let padding = CGSize(width: 18.0, height: 18.0)
+            // Left edge, vertically centred; kept on screen.
+            let rect = element.windowRect
+            var origin = CGPoint(x: rect.minX - 2, y: rect.midY - size.height / 2)
+            origin.x = min(max(origin.x, bounds.minX + 1), bounds.maxX - size.width - 1)
+            origin.y = min(max(origin.y, bounds.minY + 1), bounds.maxY - size.height - 1)
+            let pill = CGRect(origin: origin, size: size).integral
 
-            let y = rect.origin.y - rect.height + (0.4 * textHeight) - padding.height
+            let path = CGPath(roundedRect: pill, cornerWidth: radius, cornerHeight: radius, transform: nil)
 
-            string.draw(
-                with: CGRect(
-                    origin: CGPoint(
-                        x: rect.origin.x - (padding.width / 2),
-                        y: max(y, self.frame.minY)
-                    ),
-                    size: rect.size + padding
-                ),
-                options: .usesLineFragmentOrigin,
-                context: nil
-            )
+            ctx.saveGState()
+            ctx.setShadow(offset: CGSize(width: 0, height: -1), blur: 3,
+                          color: NSColor.black.withAlphaComponent(0.35).cgColor)
+            ctx.addPath(path)
+            ctx.setFillColor(fill.cgColor)
+            ctx.fillPath()
+            ctx.restoreGState()
 
+            ctx.addPath(path)
+            ctx.setStrokeColor(NSColor.black.withAlphaComponent(0.25).cgColor)
+            ctx.setLineWidth(0.5)
+            ctx.strokePath()
+
+            string.draw(at: CGPoint(x: pill.minX + (pill.width - textSize.width) / 2,
+                                    y: pill.minY + (pill.height - textSize.height) / 2))
         }
-
     }
 
 }

@@ -46,8 +46,16 @@ extension KeyboardInputWindow {
             if let nextNode = (currentNode ?? tree.root).step(by: character) {
                 if nextNode.isLeaf , let rect = nextNode.value {
                     mouse.move(to: CGPoint(x: rect.midX, y: rect.midY))
-                    flashFeedback(at: rect, duration: 1.4)
                     currentNode = nil
+                    if activeJumpMode == .element {
+                        // A label names a button: click it right away, like
+                        // Homerow and Vimium. Grid cells only move the pointer.
+                        appDelegate?.bringToBackground()
+                        usleep(10000)
+                        mouse.click(button: .left)
+                    } else {
+                        flashFeedback(at: rect, duration: 1.4)
+                    }
                     return
                 }
                 self.currentNode = nextNode
