@@ -35,6 +35,11 @@ class ElementView: NSView {
         let ink: NSColor = luminance > 0.55 ? .black : .white
         let text = ink.withAlphaComponent(0.88)
         let dimmed = ink.withAlphaComponent(0.35)
+        // A see-through label shows the app behind it: outline the text so it stays legible.
+        let halo = NSShadow()
+        halo.shadowColor = (ink == .black ? NSColor.white : NSColor.black).withAlphaComponent(fillAlpha < 0.7 ? 0.9 : 0)
+        halo.shadowBlurRadius = 2
+        halo.shadowOffset = .zero
 
         let padding = CGSize(width: max(3, fontSize * 0.35), height: max(1, fontSize * 0.12))
         let radius = max(3, fontSize * 0.3)
@@ -49,6 +54,7 @@ class ElementView: NSView {
                 .font: font,
                 .foregroundColor: text,
                 .kern: fontSize * 0.04,
+                .shadow: halo,
             ])
             if !typed.isEmpty {
                 string.addAttribute(.foregroundColor, value: dimmed, range: NSRange(location: 0, length: typed.count))

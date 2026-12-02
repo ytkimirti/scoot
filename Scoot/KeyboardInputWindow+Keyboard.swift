@@ -41,21 +41,25 @@ extension KeyboardInputWindow {
 
         // FIXME: this logic would be better encoded as a state machine.
 
-        // Shift on a label's last letter moves the pointer without clicking,
-        // to right-click (]), double-click (\) or drag (=) the element instead.
-        let shifted = modifiers == .shift
-        let labelCharacter = shifted ? Character(String(character).lowercased()) : character
+        // In element mode, Shift on a label's last letter moves the pointer
+        // without clicking, to right-click (]), double-click (\) or drag (=)
+        // the element instead. Any other Shift+letter keeps its meaning
+        // (Emacs mode scrolls with Shift+P/N/B/F).
+        let labelCharacter = modifiers == .shift ? Character(String(character).lowercased()) : character
+        let moveOnly = modifiers == .shift && activeJumpMode == .element
+            && ((currentNode ?? currentTree?.root)?.step(by: labelCharacter)?.isLeaf ?? false)
 
-        if let tree = currentTree, (modifiers.isEmpty || shifted) && characters.count == 1 && !isReserved(labelCharacter, or: event.keyCode) && !mode.isCharacterSpecial(labelCharacter) {
+        if let tree = currentTree, (modifiers.isEmpty || moveOnly) && characters.count == 1 && !isReserved(labelCharacter, or: event.keyCode) && !mode.isCharacterSpecial(labelCharacter) {
 
             if let nextNode = (currentNode ?? tree.root).step(by: labelCharacter) {
                 if nextNode.isLeaf , let rect = nextNode.value {
                     let target = CGPoint(x: rect.midX, y: rect.midY)
                     mouse.move(to: target)
                     currentNode = nil
-                    if activeJumpMode == .element && !shifted {
+                    if activeJumpMode == .element && !moveOnly && !isHoldingDownLeftMouseButton {
                         // A label names a button: click it right away, like
-                        // Homerow and Vimium. Grid cells only move the pointer.
+                        // Homerow and Vimium. Grid cells only move the pointer,
+                        // and so does a drag's destination: Return drops it.
                         appDelegate?.bringToBackground()
                         usleep(10000)
                         mouse.click(button: .left, at: target)
