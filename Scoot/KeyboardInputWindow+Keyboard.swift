@@ -43,11 +43,18 @@ extension KeyboardInputWindow {
 
         if activeJumpMode == .element && modifiers.isEmpty && Int(event.keyCode) == kVK_Space && !isWalkingDecisionTree {
             moveOnlyNextLabel.toggle()
+            if areLabelsParked {
+                showAppropriateJumpView()
+            }
             redrawJumpViews()
             return
         }
 
         if let tree = currentTree, modifiers.isEmpty && characters.count == 1 && !isReserved(character, or: event.keyCode) && !mode.isCharacterSpecial(character) {
+
+            if areLabelsParked {
+                showAppropriateJumpView()
+            }
 
             if let nextNode = (currentNode ?? tree.root).step(by: character) {
                 if nextNode.isLeaf , let rect = nextNode.value {
@@ -63,6 +70,9 @@ extension KeyboardInputWindow {
                         usleep(10000)
                         mouse.click(button: .left, at: target)
                     } else {
+                        // The pointer is parked on its target: hide the labels
+                        // so the target shows, and wait for Return (or ], \, =).
+                        parkLabels()
                         flashFeedback(at: rect, duration: 1.4)
                     }
                     return

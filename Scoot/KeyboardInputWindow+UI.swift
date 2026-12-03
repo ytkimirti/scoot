@@ -3,6 +3,7 @@ import Cocoa
 extension KeyboardInputWindow {
 
     func showAppropriateJumpView() {
+        areLabelsParked = false
         appDelegate?.jumpWindowControllers.forEach {
             switch activeJumpMode {
             case .grid:
@@ -22,7 +23,18 @@ extension KeyboardInputWindow {
         appDelegate?.hideMenuItem.isHidden = false
     }
 
+    /// Hides the labels but keeps Scoot active, so the pointer's target can be
+    /// clicked with Return. Typing a label character shows them again.
+    func parkLabels() {
+        appDelegate?.jumpWindowControllers.forEach {
+            $0.viewController.hideGrid()
+            $0.viewController.hideElements()
+        }
+        areLabelsParked = true
+    }
+
     func hideJumpViews() {
+        areLabelsParked = false
         appDelegate?.jumpWindowControllers.forEach {
             $0.viewController.hideGrid()
             $0.viewController.hideElements()

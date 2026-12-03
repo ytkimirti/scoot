@@ -73,6 +73,10 @@ class KeyboardInputWindow: TransparentWindow {
     /// or dragged (=). Cleared once a label completes or is cancelled.
     var moveOnlyNextLabel = false
 
+    /// A label finished without clicking: the labels are hidden while Scoot
+    /// waits for Return (or ], \, =) at the pointer.
+    var areLabelsParked = false
+
     var scrollEventMonitor: Any?
 
     var scrollEventDebounceTimer: Timer?
