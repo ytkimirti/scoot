@@ -175,12 +175,8 @@ class KeyboardInputWindow: TransparentWindow {
 
         OSLog.main.log("Preparing data structures for element-based nav")
 
-        let elements = Accessibility
-          .getAccessibleElementsForFocusedWindow(of: app)
-        // Because Scoot places labels vertically, horizontal congestion is
-        // less of an issue in practice. For this reason, add padding in the y
-        // direction only (`paddingY`).
-          .reducingCrowding(intersectionThreshold: 0.1, paddingX: 0.0, paddingY: 10.0)
+        let found = Accessibility.getAccessibleElementsForFocusedWindow(of: app)
+        let elements = Accessibility.placeLabels(found, labelSize: ElementView.estimatedLabelSize(letters: labelLength(numCandidates: found.count)))
 
         var data = [(elements: [Accessibility.Element], screenRects: [CGRect])]()
 
@@ -218,6 +214,12 @@ class KeyboardInputWindow: TransparentWindow {
         }
 
         self.treeForElementBasedNavigation = tree
+    }
+
+    /// How many letters most labels need for this many targets.
+    func labelLength(numCandidates: Int) -> Int {
+        let keys = max(2, determineAvailableKeys(numCandidates: numCandidates).count)
+        return max(1, Int(ceil(log(Double(max(numCandidates, 1))) / log(Double(keys)))))
     }
 
     func determineAvailableKeys(numCandidates: Int) -> [Character] {

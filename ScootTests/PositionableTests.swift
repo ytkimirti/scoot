@@ -198,3 +198,73 @@ class PositionableTests: XCTestCase {
     }
 
 }
+
+class LabelPlacementTests: XCTestCase {
+
+    let labelSize = CGSize(width: 30, height: 20)
+
+    func element(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: CGFloat, control: Bool = true) -> Accessibility.Element {
+        Accessibility.Element(
+            role: control ? "AXButton" : "AXGroup", subrole: nil, title: nil, description: nil,
+            valueDescription: nil, enabled: true, isControl: control,
+            screen: NSScreen.screens[0], frame: CGRect(x: x, y: y, width: width, height: height)
+        )
+    }
+
+    func place(_ elements: [Accessibility.Element]) -> [CGRect] {
+        Accessibility.placeLabels(elements, labelSize: labelSize).map { $0.frame }
+    }
+
+    func testACardWrappingItsLinkGetsOneLabel() {
+        let card = element(100, 100, 292, 141)
+        let link = element(101, 104, 290, 134)
+        XCTAssertEqual(place([card, link]), [link.frame])
+    }
+
+    func testAPressableGroupInsideAControlIsDropped() {
+        let tab = element(100, 100, 106, 38)
+        let group = element(100, 101, 106, 36, control: false)
+        XCTAssertEqual(place([group, tab]), [tab.frame])
+    }
+
+    func testAControlBeatsAPressableWithTheSameFrame() {
+        let cell = element(100, 100, 337, 53)
+        let group = element(100, 100, 337, 53, control: false)
+        XCTAssertEqual(place([group, cell]), [cell.frame])
+    }
+
+    func testAButtonInsideARowKeepsItsLabelAwayFromTheRowsEdge() {
+        let row = element(100, 100, 400, 40)
+        let button = element(450, 108, 24, 24)
+        let placed = place([row, button])
+        XCTAssertEqual(placed.count, 2)
+        XCTAssertTrue(placed.contains(row.frame) && placed.contains(button.frame))
+    }
+
+    func testASidebarTabUnderAWideRowKeepsItsLabel() {
+        let row = element(572, 100, 515, 69)
+        let tab = element(582, 120, 120, 26, control: false)
+        let placed = Accessibility.placeLabels([row, tab], labelSize: labelSize)
+        XCTAssertEqual(placed.count, 2)
+        let rowLabel = placed.first { $0.frame == row.frame }!.labelCentre!
+        XCTAssertFalse(tab.frame.insetBy(dx: -labelSize.width / 2, dy: 0).contains(rowLabel))
+    }
+
+    func testNeighbouringIconsBothKeepLabels() {
+        let icons = (0..<4).map { element(100 + CGFloat($0) * 23, 100, 22, 22) }
+        XCTAssertEqual(place(icons).count, 4)
+    }
+
+    func testTouchingRowsAllKeepLabels() {
+        let rows = (0..<6).map { element(100, 100 + CGFloat($0) * 28, 349, 28, control: false) }
+        XCTAssertEqual(place(rows).count, 6)
+    }
+
+    func testLabelsComeInReadingOrder() {
+        let bottom = element(100, 100, 50, 30)
+        let topRight = element(300, 500, 50, 30)
+        let topLeft = element(100, 500, 50, 30)
+        XCTAssertEqual(place([bottom, topRight, topLeft]), [topLeft.frame, topRight.frame, bottom.frame])
+    }
+
+}

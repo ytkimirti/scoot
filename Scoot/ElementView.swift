@@ -10,6 +10,18 @@ class ElementView: NSView {
 
     weak var viewController: JumpViewController!
 
+    /// The size of a wide label with this many letters, used to keep labels
+    /// from covering each other before their letters are known.
+    static func estimatedLabelSize(letters: Int) -> CGSize {
+        let fontSize = UserSettings.shared.elementViewFontSize
+        let text = NSAttributedString(string: String("WMSDA".prefix(max(1, letters))), attributes: [
+            .font: NSFont.systemFont(ofSize: fontSize, weight: .bold),
+            .kern: fontSize * 0.04,
+        ]).size()
+        return CGSize(width: ceil(text.width + max(3, fontSize * 0.35) * 2),
+                      height: ceil(text.height + max(1, fontSize * 0.12) * 2))
+    }
+
     func redraw() {
         setNeedsDisplay(bounds)
     }
@@ -66,9 +78,12 @@ class ElementView: NSView {
             let size = CGSize(width: ceil(textSize.width + padding.width * 2),
                               height: ceil(textSize.height + padding.height * 2))
 
-            // Left edge, vertically centred; kept on screen.
+            // Where placeLabels put it (else the left edge); kept on screen.
             let rect = element.windowRect
-            var origin = CGPoint(x: rect.minX - 2, y: rect.midY - size.height / 2)
+            let visibleOrigin = element.screen.visibleFrame.origin
+            let centre = element.labelCentre.map { CGPoint(x: $0.x - visibleOrigin.x, y: $0.y - visibleOrigin.y) }
+                ?? CGPoint(x: rect.minX - 2 + size.width / 2, y: rect.midY)
+            var origin = CGPoint(x: centre.x - size.width / 2, y: centre.y - size.height / 2)
             origin.x = min(max(origin.x, bounds.minX + 1), bounds.maxX - size.width - 1)
             origin.y = min(max(origin.y, bounds.minY + 1), bounds.maxY - size.height - 1)
             let pill = CGRect(origin: origin, size: size).integral

@@ -55,6 +55,26 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         OSLog.main.log("Scoot: applicationDidFinishLaunching")
 
+        // Diagnostics: `Scoot --dump-labels <app name>` prints the elements that
+        // would get a label in that app's windows, then quits.
+        let arguments = ProcessInfo.processInfo.arguments
+        if let index = arguments.firstIndex(of: "--dump-labels"), index + 1 < arguments.count {
+            let query = arguments[index + 1].lowercased()
+            if let app = NSWorkspace.shared.runningApplications.first(where: { ($0.localizedName ?? "").lowercased().contains(query) }) {
+                let start = Date()
+                let found = Accessibility.getAccessibleElementsForFocusedWindow(of: app)
+                let elements = arguments.contains("--raw") ? found : Accessibility.placeLabels(found, labelSize: ElementView.estimatedLabelSize(letters: inputWindow.labelLength(numCandidates: found.count)))
+                print("\(elements.count) labels in \(Int(Date().timeIntervalSince(start) * 1000)) ms")
+                for element in elements {
+                    let name = element.description ?? element.title ?? ""
+                    print("\(element.role) \(element.isControl ? "control" : "press") label=\(element.labelCentre.map { "\(Int($0.x)),\(Int($0.y))" } ?? "-") \(Int(element.frame.minX)),\(Int(element.frame.minY)) \(Int(element.frame.width))x\(Int(element.frame.height)) \(name.prefix(40))")
+                }
+            } else {
+                print("no running app matches \(query)")
+            }
+            exit(0)
+        }
+
         #if DEBUG
         guard !isRunningTests && !isRunningSwiftUIPreviews else {
             return
