@@ -55,6 +55,38 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         OSLog.main.log("Scoot: applicationDidFinishLaunching")
 
+        // Diagnostics: `Scoot --dump-search <text>` reads the screen and prints
+        // where search mode would find the text, then quits.
+        if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "--dump-search"),
+           index + 1 < ProcessInfo.processInfo.arguments.count {
+            let query = ProcessInfo.processInfo.arguments[index + 1]
+            let displays = ScreenText.Display.all
+            Task {
+                let start = Date()
+                do {
+                    var lines = [ScreenText.Line]()
+                    for display in displays {
+                        lines += try await ScreenText.read(display)
+                    }
+                    let matches = ScreenText.matches(of: query, in: lines, firstScreen: NSScreen.main?.frame,
+                                                     within: NSScreen.screens.map(\.visibleFrame))
+                    print("\(lines.count) lines read in \(Int(Date().timeIntervalSince(start) * 1000)) ms, \(matches.count) matches for \(query)")
+                    for match in matches {
+                        print("\(Int(match.minX)),\(Int(match.minY)) \(Int(match.width))x\(Int(match.height))")
+                    }
+                    if ProcessInfo.processInfo.arguments.contains("--lines") {
+                        for line in lines {
+                            print("| \(line.text)")
+                        }
+                    }
+                } catch {
+                    print("reading the screen failed: \(error)")
+                }
+                exit(0)
+            }
+            return
+        }
+
         // Diagnostics: `Scoot --dump-labels <app name>` prints the elements that
         // would get a label in that app's windows, then quits.
         let arguments = ProcessInfo.processInfo.arguments
@@ -117,6 +149,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         #endif
 
         Accessibility.enableEnhancedUserInterfaceForAllApps()
+
+        // Load the text model now, so the first search is quick.
+        if CGPreflightScreenCaptureAccess() {
+            ScreenText.warmUp()
+        }
 
         GlobalKeybindings.synchronizeMenuBarItemsWithGlobalKeyboardShortcuts()
         GlobalKeybindings.registerGlobalKeyboardShortcuts()
@@ -322,6 +359,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             self.inputWindow.initializeCoreDataStructuresForElementBasedMovement(of: app)
         }
 
+        if activeJumpMode == .search {
+            self.inputWindow.startSearch()
+        }
+
         OSLog.main.log("Using \(String(describing: activeJumpMode), privacy: .public) jump mode")
 
         self.inputWindow.showAppropriateJumpView()
@@ -366,10 +407,18 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         OSLog.main.debug("AppDelegate: applicationDidResignActive")
         #endif
 
+        // Arriving late, after Scoot came back (= hides Scoot to press the
+        // button, then brings it straight back): nothing to clean up.
+        guard !NSApp.isActive else {
+            return
+        }
+
         for viewController in jumpViewControllers {
             viewController.hideGrid()
             viewController.hideElements()
+            viewController.hideSearch()
         }
+        inputWindow.cancelSearchReads()
 
         jumpWindows.forEach { $0.orderOut(nil) }
     }

@@ -20,6 +20,9 @@
 		E50A613127A5ACD600D970EF /* KeyboardInputWindow+EventMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = E50A613027A5ACD600D970EF /* KeyboardInputWindow+EventMonitor.swift */; };
 		E511785B2636EEC800B4202F /* NSScreen+Extensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = E511785A2636EEC800B4202F /* NSScreen+Extensions.swift */; };
 		E51178602636EEEB00B4202F /* NSPoint+Extensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = E511785F2636EEEB00B4202F /* NSPoint+Extensions.swift */; };
+		BD21C9A68F6A8A4E735E6A12 /* ScreenText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 877A3C5BB4D19F2694E67AF3 /* ScreenText.swift */; };
+		B822003D72DBE938D83590DE /* SearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5572BB36C5899739235F91AF /* SearchView.swift */; };
+		19983CC912E9036F2AD4C48F /* KeyboardInputWindow+Search.swift in Sources */ = {isa = PBXBuildFile; fileRef = B736766E0F3A9B1C010F885B /* KeyboardInputWindow+Search.swift */; };
 		E52BFD172763D5FB00BB65AF /* Accessibility.swift in Sources */ = {isa = PBXBuildFile; fileRef = E52BFD162763D5FB00BB65AF /* Accessibility.swift */; };
 		E53AB9D0279BA7ED0048FBE1 /* UserSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = E53AB9CF279BA7ED0048FBE1 /* UserSettings.swift */; };
 		E53AB9D2279C416F0048FBE1 /* KeybindingMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = E53AB9D1279C416F0048FBE1 /* KeybindingMode.swift */; };
@@ -92,6 +95,9 @@
 		E50A613027A5ACD600D970EF /* KeyboardInputWindow+EventMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "KeyboardInputWindow+EventMonitor.swift"; sourceTree = "<group>"; };
 		E511785A2636EEC800B4202F /* NSScreen+Extensions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NSScreen+Extensions.swift"; sourceTree = "<group>"; };
 		E511785F2636EEEB00B4202F /* NSPoint+Extensions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NSPoint+Extensions.swift"; sourceTree = "<group>"; };
+		877A3C5BB4D19F2694E67AF3 /* ScreenText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ScreenText.swift"; sourceTree = "<group>"; };
+		5572BB36C5899739235F91AF /* SearchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SearchView.swift"; sourceTree = "<group>"; };
+		B736766E0F3A9B1C010F885B /* KeyboardInputWindow+Search.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "KeyboardInputWindow+Search.swift"; sourceTree = "<group>"; };
 		E52BFD162763D5FB00BB65AF /* Accessibility.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Accessibility.swift; sourceTree = "<group>"; };
 		E53AB9CF279BA7ED0048FBE1 /* UserSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserSettings.swift; sourceTree = "<group>"; };
 		E53AB9D1279C416F0048FBE1 /* KeybindingMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeybindingMode.swift; sourceTree = "<group>"; };
@@ -215,6 +221,9 @@
 				E53AB9CF279BA7ED0048FBE1 /* UserSettings.swift */,
 				E50A612E27A03E4B00D970EF /* Log.swift */,
 				E52BFD162763D5FB00BB65AF /* Accessibility.swift */,
+				B736766E0F3A9B1C010F885B /* KeyboardInputWindow+Search.swift */,
+				5572BB36C5899739235F91AF /* SearchView.swift */,
+				877A3C5BB4D19F2694E67AF3 /* ScreenText.swift */,
 				E59F854B278938F000A9FBF6 /* Positionable.swift */,
 				E59F854E27893B3A00A9FBF6 /* Positionable+Crowding.swift */,
 				E5776260262F067700849D7D /* TransparentWindow.swift */,
@@ -415,6 +424,9 @@
 				E5497A03276E2C47006EA19B /* ElementView.swift in Sources */,
 				E567972D27B16683003EEBA8 /* View+Extensions.swift in Sources */,
 				E52BFD172763D5FB00BB65AF /* Accessibility.swift in Sources */,
+				19983CC912E9036F2AD4C48F /* KeyboardInputWindow+Search.swift in Sources */,
+				B822003D72DBE938D83590DE /* SearchView.swift in Sources */,
+				BD21C9A68F6A8A4E735E6A12 /* ScreenText.swift in Sources */,
 				E567D2A4263C7FB000A0A861 /* KeyboardInputWindow+Keyboard.swift in Sources */,
 				E591E56C2636F8D000C037FF /* Mouse.swift in Sources */,
 				E511785B2636EEC800B4202F /* NSScreen+Extensions.swift in Sources */,

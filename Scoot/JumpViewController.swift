@@ -38,6 +38,9 @@ class JumpViewController: NSViewController {
 
     @IBOutlet var elementView: ElementView!
 
+    /// Search mode's highlights and search bar; built in code.
+    var searchView: SearchView!
+
     var gridLineAlphaComponent = Defaults.gridLineAlphaComponent {
         didSet {
             gridLineAlphaComponent = clamp(
@@ -110,6 +113,12 @@ class JumpViewController: NSViewController {
         gridView.viewController = self
         elementView.viewController = self
 
+        searchView = SearchView(frame: view.bounds)
+        searchView.autoresizingMask = [.width, .height]
+        searchView.viewController = self
+        view.addSubview(searchView)
+        hideSearch()
+
         updateGridContrast()
         updateElementContrast()
 
@@ -151,6 +160,18 @@ extension JumpViewController {
 
     func redrawElements() {
         self.elementView.redraw()
+    }
+
+    func showSearch() {
+        self.searchView.isHidden = false
+    }
+
+    func hideSearch() {
+        self.searchView.isHidden = true
+    }
+
+    func redrawSearch() {
+        self.searchView.needsDisplay = true
     }
 
 }

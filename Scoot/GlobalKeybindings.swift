@@ -19,6 +19,12 @@ extension KeyboardShortcuts.Name {
         default: .init(.l, modifiers: [.command, .shift])
     )
 
+    /// Control-/, like Vim's `/`.
+    static let useSearchNavigation = Self(
+        "useSearchNavigation",
+        default: .init(.slash, modifiers: [.control])
+    )
+
 }
 
 
@@ -41,6 +47,12 @@ struct GlobalKeybindings {
 
         KeyboardShortcuts.onKeyUp(for: .useFreestyleNavigation) {
             appDelegate?.bringToForeground(using: .freestyle)
+        }
+
+        // On key down, not up: search invites typing straight away, and the
+        // first letter must not reach the app behind.
+        KeyboardShortcuts.onKeyDown(for: .useSearchNavigation) {
+            appDelegate?.bringToForeground(using: .search)
         }
 
     }

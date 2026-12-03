@@ -22,6 +22,7 @@ class KeyboardInputWindow: TransparentWindow {
     var activeJumpMode: JumpMode = .grid {
         didSet {
             currentNode = nil
+            cancelSearchReads()
         }
     }
 
@@ -39,7 +40,7 @@ class KeyboardInputWindow: TransparentWindow {
             return treeForGridBasedNavigation
         case .element:
             return treeForElementBasedNavigation
-        case .freestyle:
+        case .freestyle, .search:
             return nil
         }
     }
@@ -76,6 +77,27 @@ class KeyboardInputWindow: TransparentWindow {
     /// A label finished without clicking: the labels are hidden while Scoot
     /// waits for Return (or ], \, =) at the pointer.
     var areLabelsParked = false
+
+    /// Search mode: the text typed so far, the text read off the
+    /// screens, where the text matches,
+    /// and which match Return clicks.
+    var searchQuery = ""
+    var searchLines = [ScreenText.Line]()
+    /// Screens whose text is still being read.
+    var searchScreensPending = 0
+    /// The screen with the pointer (where the search bar is) has been read.
+    var searchFirstScreenRead = false
+    var searchMatches = [CGRect]()
+    var searchIndex = 0
+    var searchProblem: String? = nil
+    /// Return (or Shift+Return) was pressed before the screen was read.
+    var searchPendingAction: SearchAction? = nil
+    /// Bumped on every search, so a slow read can't land in a later one.
+    var searchGeneration = 0
+    /// The screen the search bar is drawn on.
+    var searchBarScreenFrame: CGRect? = nil
+    /// The screens being read, cancelled with the search.
+    var searchTask: Task<Void, Never>? = nil
 
     var scrollEventMonitor: Any?
 

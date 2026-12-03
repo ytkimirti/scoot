@@ -15,6 +15,14 @@ extension KeyboardInputWindow {
             case .freestyle:
                 $0.viewController.hideGrid()
                 $0.viewController.hideElements()
+            case .search:
+                $0.viewController.hideGrid()
+                $0.viewController.hideElements()
+            }
+            if activeJumpMode == .search {
+                $0.viewController.showSearch()
+            } else {
+                $0.viewController.hideSearch()
             }
         }
         appDelegate?.useElementBasedNavigationMenuItem.isHidden = true
@@ -29,15 +37,18 @@ extension KeyboardInputWindow {
         appDelegate?.jumpWindowControllers.forEach {
             $0.viewController.hideGrid()
             $0.viewController.hideElements()
+            $0.viewController.hideSearch()
         }
         areLabelsParked = true
     }
 
     func hideJumpViews() {
         areLabelsParked = false
+        cancelSearchReads()
         appDelegate?.jumpWindowControllers.forEach {
             $0.viewController.hideGrid()
             $0.viewController.hideElements()
+            $0.viewController.hideSearch()
         }
         appDelegate?.useElementBasedNavigationMenuItem.isHidden = false
         appDelegate?.useGridBasedNavigationMenuItem.isHidden = false
@@ -49,6 +60,7 @@ extension KeyboardInputWindow {
         appDelegate?.jumpWindowControllers.forEach {
             $0.viewController.redrawGrid()
             $0.viewController.redrawElements()
+            $0.viewController.redrawSearch()
         }
     }
 

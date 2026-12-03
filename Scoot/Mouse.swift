@@ -54,11 +54,11 @@ struct Mouse {
         )?.post(tap: .cghidEventTap)
     }
 
-    func notifyDrag(_ button: Mouse.Button) {
+    func notifyDrag(_ button: Mouse.Button, at location: CGPoint? = nil) {
         CGEvent(
             mouseEventSource: nil,
             mouseType: button.cgEventType(for: .drag),
-            mouseCursorPosition: currentLocation,
+            mouseCursorPosition: location ?? currentLocation,
             mouseButton: button.cgMouseButton
         )?.post(tap: .cghidEventTap)
     }

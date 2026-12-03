@@ -268,3 +268,45 @@ class LabelPlacementTests: XCTestCase {
     }
 
 }
+
+class ScreenTextMatchTests: XCTestCase {
+
+    func line(_ text: String, x: CGFloat, y: CGFloat) -> ScreenText.Line {
+        var words = [ScreenText.Word]()
+        var offset = 0, left = x
+        for word in text.split(separator: " ", omittingEmptySubsequences: false) {
+            let width = CGFloat(word.count) * 10
+            words.append(ScreenText.Word(range: offset..<offset + word.count, frame: CGRect(x: left, y: y, width: width, height: 20)))
+            offset += word.count + 1
+            left += width + 10
+        }
+        return ScreenText.Line(text: text, words: words)
+    }
+
+    func testRepeatsInOneWordAreOneMatch() {
+        XCTAssertEqual(ScreenText.matches(of: "a", in: [line("banana", x: 0, y: 0)]).count, 1)
+    }
+
+    func testTurkishDotlessIMatchesI() {
+        XCTAssertEqual(ScreenText.matches(of: "cikis", in: [line("Çıkış yap", x: 0, y: 0)]).count, 1)
+        XCTAssertEqual(ScreenText.matches(of: "kapı", in: [line("KAPI", x: 0, y: 0)]).count, 1)
+    }
+
+    func testMatchCoversTheWordsItSpans() {
+        let found = ScreenText.matches(of: "lo wo", in: [line("hello world", x: 0, y: 0)])
+        XCTAssertEqual(found, [CGRect(x: 0, y: 0, width: 110, height: 20)])
+    }
+
+    func testReadingOrderTopRowFirstThenLeftToRight() {
+        // Same visual row with slightly different centres, and a row below.
+        let lines = [line("go", x: 300, y: 100), line("go", x: 0, y: 103), line("go", x: 50, y: 40)]
+        XCTAssertEqual(ScreenText.matches(of: "go", in: lines).map(\.minX), [0, 300, 50])
+    }
+
+    func testOutsideVisibleAreaIsDropped() {
+        let lines = [line("Edit", x: 0, y: 1000), line("Edit", x: 0, y: 100)]
+        let found = ScreenText.matches(of: "edit", in: lines, within: [CGRect(x: 0, y: 0, width: 500, height: 900)])
+        XCTAssertEqual(found.map(\.minY), [100])
+    }
+
+}

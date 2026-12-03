@@ -110,6 +110,7 @@ struct KeybindingsSettingsView: View {
             KeyboardShortcuts.Recorder(for: .useElementBasedNavigation).formLabel(Text("Element-Based Navigation:"))
             KeyboardShortcuts.Recorder(for: .useGridBasedNavigation).formLabel(Text("Grid-Based Navigation:"))
             KeyboardShortcuts.Recorder(for: .useFreestyleNavigation).formLabel(Text("Freestyle Navigation:"))
+            KeyboardShortcuts.Recorder(for: .useSearchNavigation).formLabel(Text("Search Text on Screen:"))
 //            Spacer()
 //                .frame(height: 40)
 //            Button("Restore Defaults", action: restoreDefaultsAction).formLabel(Text("Reset:"))
@@ -123,7 +124,7 @@ struct KeybindingsSettingsView: View {
 
     func restoreDefaultsAction() {
         OSLog.main.log("Restoring default keybinding-related settings.")
-        KeyboardShortcuts.reset(.useElementBasedNavigation, .useGridBasedNavigation, .useFreestyleNavigation)
+        KeyboardShortcuts.reset(.useElementBasedNavigation, .useGridBasedNavigation, .useFreestyleNavigation, .useSearchNavigation)
         keybindingMode = UserSettings.Constants.DefaultValues.keybindingMode
     }
 

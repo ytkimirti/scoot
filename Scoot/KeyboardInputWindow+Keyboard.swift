@@ -34,12 +34,24 @@ extension KeyboardInputWindow {
         let mode = UserSettings.shared.keybindingMode
 
         // Cancel, if user hits the escape key, or Control-G (Emacs: keyboard-quit).
-        if event.keyCode == kVK_Escape || (modifiers, character) == (.control, "g") {
+        if event.keyCode == kVK_Escape || (modifiers, character) == (.control, "g") || (modifiers, character) == (.control, "[") {
             cancelOperation(self)
             return
         }
 
         // FIXME: this logic would be better encoded as a state machine.
+
+        if isSearching && handleSearchKey(event) {
+            return
+        }
+
+        // After Shift-Return parked the pointer on a match, / starts a new
+        // search: the screen may have scrolled since it was read.
+        if activeJumpMode == .search && areLabelsParked && modifiers.isSubset(of: [.shift, .option]) && event.characters == "/" {
+            startSearch()
+            showAppropriateJumpView()
+            return
+        }
 
         if activeJumpMode == .element && modifiers.isEmpty && Int(event.keyCode) == kVK_Space && !isWalkingDecisionTree {
             moveOnlyNextLabel.toggle()
