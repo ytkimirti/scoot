@@ -162,15 +162,14 @@ enum ScreenText {
             let text = foldDotlessI(line.text)
             var searchRange = text.startIndex..<text.endIndex
             while let range = text.range(of: needle, options: [.caseInsensitive, .diacriticInsensitive], range: searchRange) {
-                let lower = text.distance(from: text.startIndex, to: range.lowerBound)
-                let upper = text.distance(from: text.startIndex, to: range.upperBound)
-                func isWordCharacter(_ c: Character) -> Bool { c.isLetter || c.isNumber }
                 if wholeWords,
                    (range.lowerBound > text.startIndex && isWordCharacter(text[text.index(before: range.lowerBound)]))
                     || (range.upperBound < text.endIndex && isWordCharacter(text[range.upperBound])) {
                     searchRange = range.upperBound..<text.endIndex
                     continue
                 }
+                let lower = text.distance(from: text.startIndex, to: range.lowerBound)
+                let upper = text.distance(from: text.startIndex, to: range.upperBound)
                 let covered = line.words.filter { $0.range.overlaps(lower..<upper) }
                 if let first = covered.first {
                     let frame = covered.dropFirst().reduce(first.frame) { $0.union($1.frame) }
@@ -205,6 +204,10 @@ enum ScreenText {
             }
         }
         return ordered
+    }
+
+    private static func isWordCharacter(_ c: Character) -> Bool {
+        c.isLetter || c.isNumber
     }
 
     /// Turkish ı and İ match i and I: no case or accent folding joins them.

@@ -57,8 +57,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         // `Scoot --click-text <text>...` asks the running Scoot (which holds the
         // Screen Recording and Accessibility grants) to click one of the texts
-        // in the frontmost app (only texts in ClickTextAllowed), then quits. For hotkeys that click a
-        // fixed button, like 1Password's "Use passkey".
+        // in the frontmost app (only `clickTextAllowed`), then quits. For
+        // hotkeys that click a fixed button, like 1Password's "Use passkey".
         if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "--click-text") {
             let texts = ProcessInfo.processInfo.arguments.dropFirst(index + 1).filter { !$0.hasPrefix("--") }
             guard !texts.isEmpty else {
@@ -525,16 +525,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     static let clickTextNotification = Notification.Name("com.kimirti.scoot.clickText")
 
     /// Texts `--click-text` may click. Any app can post the request, so only
-    /// these are honoured; change with
-    /// `defaults write com.mjrusso.Scoot ClickTextAllowed -array "Use passkey" ...`.
-    static var clickTextAllowed: [String] {
-        UserDefaults.standard.stringArray(forKey: "ClickTextAllowed") ?? ["Use passkey"]
-    }
+    /// these are honoured; built in, since any app could also edit Scoot's
+    /// preferences.
+    static let clickTextAllowed = ["Use passkey"]
 
     private static var clickTextTask: Task<Void, Never>?
 
     /// Reads the screens (the pointer's first) and clicks the first whole-word
-    /// match, inside the frontmost app's windows, of an allowed text in
+    /// match, where the frontmost app's window is on top, of an allowed text in
     /// `texts`, then puts the pointer back. Earlier texts win on the same
     /// screen; a screen read earlier wins over text order. Beeps when nothing
     /// matches.
@@ -543,7 +541,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let allowed = Self.clickTextAllowed
         let texts = requested.filter { allowed.contains($0) }
         guard !texts.isEmpty else {
-            OSLog.main.error("click-text: refusing texts that aren't in ClickTextAllowed: \(requested.joined(separator: ", "), privacy: .public)")
+            OSLog.main.error("click-text: refusing texts that aren't allowed: \(requested.joined(separator: ", "), privacy: .public)")
             NSSound.beep()
             return
         }
@@ -564,10 +562,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         Self.clickTextTask = Task { @MainActor in
             let start = Date()
-            let windows = Self.windowFrames(of: app.processIdentifier)
+            let windows = Self.normalWindows()
             func inApp(_ rect: CGRect) -> Bool {
+                // The front-most normal window there must be the app's.
                 let centre = CGPoint(x: rect.midX, y: rect.midY).convertToCG()
-                return windows.contains { $0.contains(centre) }
+                return windows.first { $0.frame.contains(centre) }?.pid == app.processIdentifier
             }
             var lines = [ScreenText.Line]()
             for display in displays {
@@ -589,7 +588,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                     }
                     OSLog.main.log("click-text: clicking \(text, privacy: .public) after \(Int(Date().timeIntervalSince(start) * 1000)) ms")
                     await Self.waitForModifierRelease()
-                    guard !Task.isCancelled else {
+                    guard !Task.isCancelled, NSWorkspace.shared.frontmostApplication == app else {
                         return
                     }
                     Self.click(at: CGPoint(x: rect.midX, y: rect.midY).convertToCG())
@@ -601,17 +600,18 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// Frames (Core Graphics coordinates) of the app's normal on-screen windows.
-    private static func windowFrames(of pid: pid_t) -> [CGRect] {
+    /// Normal (layer 0) on-screen windows, front to back, with frames in Core
+    /// Graphics coordinates.
+    private static func normalWindows() -> [(pid: pid_t, frame: CGRect)] {
         let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
         return info.compactMap { window in
-            guard window[kCGWindowOwnerPID as String] as? pid_t == pid,
+            guard let pid = window[kCGWindowOwnerPID as String] as? pid_t,
                   window[kCGWindowLayer as String] as? Int == 0,
                   let bounds = window[kCGWindowBounds as String] as? NSDictionary,
                   let frame = CGRect(dictionaryRepresentation: bounds as CFDictionary) else {
                 return nil
             }
-            return frame
+            return (pid, frame)
         }
     }
 
