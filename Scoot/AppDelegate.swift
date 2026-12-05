@@ -533,7 +533,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Reads the screens (the pointer's first) and clicks the first whole-word
     /// match, where the frontmost app's window is on top, of an allowed text in
-    /// `texts`, then puts the pointer back. Earlier texts win on the same
+    /// `requested`, then puts the pointer back. Earlier texts win on the same
     /// screen; a screen read earlier wins over text order. Beeps when nothing
     /// matches.
     @MainActor
@@ -551,6 +551,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         guard let app = NSWorkspace.shared.frontmostApplication, app != .current else {
+            OSLog.main.log("click-text: no frontmost app")
             NSSound.beep()
             return
         }
@@ -562,11 +563,19 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         Self.clickTextTask = Task { @MainActor in
             let start = Date()
-            let windows = Self.normalWindows()
+            let windows = Self.onScreenWindows()
             func inApp(_ rect: CGRect) -> Bool {
-                // The front-most normal window there must be the app's.
+                // The front-most window there, at any level, must be the app's:
+                // another app's floating window could draw the text over some
+                // other button.
                 let centre = CGPoint(x: rect.midX, y: rect.midY).convertToCG()
-                return windows.first { $0.frame.contains(centre) }?.pid == app.processIdentifier
+                guard let top = windows.first(where: { $0.frame.contains(centre) }) else {
+                    return false
+                }
+                if top.pid != app.processIdentifier {
+                    OSLog.main.log("click-text: match covered by a window of \(top.owner, privacy: .public)")
+                }
+                return top.pid == app.processIdentifier
             }
             var lines = [ScreenText.Line]()
             for display in displays {
@@ -600,18 +609,21 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// Normal (layer 0) on-screen windows, front to back, with frames in Core
-    /// Graphics coordinates.
-    private static func normalWindows() -> [(pid: pid_t, frame: CGRect)] {
+    /// On-screen windows that show something, front to back, with frames in
+    /// Core Graphics coordinates. Leaves out Scoot's own and the Dock's (its
+    /// window spans the screen but only draws the Dock).
+    private static func onScreenWindows() -> [(pid: pid_t, owner: String, frame: CGRect)] {
+        let skipped = Set([getpid()] + NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").map(\.processIdentifier))
         let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
         return info.compactMap { window in
             guard let pid = window[kCGWindowOwnerPID as String] as? pid_t,
-                  window[kCGWindowLayer as String] as? Int == 0,
+                  !skipped.contains(pid),
+                  (window[kCGWindowAlpha as String] as? Double ?? 1) > 0,
                   let bounds = window[kCGWindowBounds as String] as? NSDictionary,
                   let frame = CGRect(dictionaryRepresentation: bounds as CFDictionary) else {
                 return nil
             }
-            return (pid, frame)
+            return (pid, window[kCGWindowOwnerName as String] as? String ?? "?", frame)
         }
     }
 
