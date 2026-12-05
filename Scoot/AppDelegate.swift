@@ -538,6 +538,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     /// matches.
     @MainActor
     func clickText(_ requested: [String]) {
+        // Only right after a real key press (the hotkey): a program without
+        // Accessibility access can post the request but can't fake input.
+        let anyInput = CGEventType(rawValue: ~0)!
+        guard CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: anyInput) < 1 else {
+            OSLog.main.error("click-text: refusing a request with no recent key press")
+            return
+        }
         let allowed = Self.clickTextAllowed
         let texts = requested.filter { allowed.contains($0) }
         guard !texts.isEmpty else {
@@ -563,13 +570,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         Self.clickTextTask = Task { @MainActor in
             let start = Date()
-            let windows = Self.onScreenWindows()
             func inApp(_ rect: CGRect) -> Bool {
                 // The front-most window there, at any level, must be the app's:
                 // another app's floating window could draw the text over some
                 // other button.
                 let centre = CGPoint(x: rect.midX, y: rect.midY).convertToCG()
-                guard let top = windows.first(where: { $0.frame.contains(centre) }) else {
+                guard let top = Self.onScreenWindows().first(where: { $0.frame.contains(centre) }) else {
                     return false
                 }
                 if top.pid != app.processIdentifier {
@@ -596,8 +602,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                         continue
                     }
                     OSLog.main.log("click-text: clicking \(text, privacy: .public) after \(Int(Date().timeIntervalSince(start) * 1000)) ms")
-                    await Self.waitForModifierRelease()
-                    guard !Task.isCancelled, NSWorkspace.shared.frontmostApplication == app else {
+                    guard await Self.waitForModifierRelease() else {
+                        OSLog.main.log("click-text: modifiers still held, not clicking")
+                        NSSound.beep()
+                        return
+                    }
+                    // Windows may have moved while reading and waiting.
+                    guard !Task.isCancelled, NSWorkspace.shared.frontmostApplication == app, inApp(rect) else {
                         return
                     }
                     Self.click(at: CGPoint(x: rect.midX, y: rect.midY).convertToCG())
@@ -628,15 +639,17 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// The hotkey's modifiers (Caps Lock acts as Control) may still be held;
-    /// a Control-click would open a context menu. Waits up to a second.
-    private static func waitForModifierRelease() async {
+    /// a Control-click would open a context menu. Waits up to a second;
+    /// false when they are still held.
+    private static func waitForModifierRelease() async -> Bool {
         let held: CGEventFlags = [.maskControl, .maskCommand, .maskAlternate, .maskShift]
         for _ in 0..<50 {
             guard !CGEventSource.flagsState(.combinedSessionState).intersection(held).isEmpty else {
-                return
+                return true
             }
             try? await Task.sleep(nanoseconds: 20_000_000)
         }
+        return false
     }
 
     /// Left-clicks at `point` (Core Graphics coordinates) with no modifiers,
