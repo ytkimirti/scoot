@@ -570,7 +570,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         Self.clickTextTask = Task { @MainActor in
             let start = Date()
-            func inApp(_ rect: CGRect) -> Bool {
+            @MainActor func inApp(_ rect: CGRect) -> Bool {
                 // The front-most window there, at any level, must be the app's:
                 // another app's floating window could draw the text over some
                 // other button.
