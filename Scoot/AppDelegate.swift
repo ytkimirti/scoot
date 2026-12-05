@@ -56,13 +56,21 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         OSLog.main.log("Scoot: applicationDidFinishLaunching")
 
         // `Scoot --click-text <text>...` asks the running Scoot (which holds the
-        // Screen Recording and Accessibility grants) to click the first visible
-        // match of the first text found, then quits. For hotkeys that click a
+        // Screen Recording and Accessibility grants) to click one of the texts
+        // in the frontmost app (only texts in ClickTextAllowed), then quits. For hotkeys that click a
         // fixed button, like 1Password's "Use passkey".
         if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "--click-text") {
             let texts = ProcessInfo.processInfo.arguments.dropFirst(index + 1).filter { !$0.hasPrefix("--") }
             guard !texts.isEmpty else {
                 print("usage: Scoot --click-text <text> [<text>...]")
+                exit(1)
+            }
+            // The request goes to the running Scoot; nobody hears it otherwise.
+            let running = NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "")
+            guard running.contains(where: { $0 != .current }) else {
+                print("Scoot isn't running")
+                NSSound.beep()
+                usleep(300000)
                 exit(1)
             }
             DistributedNotificationCenter.default().postNotificationName(
@@ -516,15 +524,35 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     static let clickTextNotification = Notification.Name("com.kimirti.scoot.clickText")
 
+    /// Texts `--click-text` may click. Any app can post the request, so only
+    /// these are honoured; change with
+    /// `defaults write com.mjrusso.Scoot ClickTextAllowed -array "Use passkey" ...`.
+    static var clickTextAllowed: [String] {
+        UserDefaults.standard.stringArray(forKey: "ClickTextAllowed") ?? ["Use passkey"]
+    }
+
     private static var clickTextTask: Task<Void, Never>?
 
-    /// Reads the screens (the pointer's first) and clicks the first match of
-    /// the first text in `texts` that is visible, then puts the pointer back.
-    /// Beeps when nothing matches.
+    /// Reads the screens (the pointer's first) and clicks the first whole-word
+    /// match, inside the frontmost app's windows, of an allowed text in
+    /// `texts`, then puts the pointer back. Earlier texts win on the same
+    /// screen; a screen read earlier wins over text order. Beeps when nothing
+    /// matches.
     @MainActor
-    func clickText(_ texts: [String]) {
+    func clickText(_ requested: [String]) {
+        let allowed = Self.clickTextAllowed
+        let texts = requested.filter { allowed.contains($0) }
+        guard !texts.isEmpty else {
+            OSLog.main.error("click-text: refusing texts that aren't in ClickTextAllowed: \(requested.joined(separator: ", "), privacy: .public)")
+            NSSound.beep()
+            return
+        }
         guard CGPreflightScreenCaptureAccess() else {
             OSLog.main.error("click-text: no Screen Recording access")
+            NSSound.beep()
+            return
+        }
+        guard let app = NSWorkspace.shared.frontmostApplication, app != .current else {
             NSSound.beep()
             return
         }
@@ -536,35 +564,85 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         Self.clickTextTask = Task { @MainActor in
             let start = Date()
+            let windows = Self.windowFrames(of: app.processIdentifier)
+            func inApp(_ rect: CGRect) -> Bool {
+                let centre = CGPoint(x: rect.midX, y: rect.midY).convertToCG()
+                return windows.contains { $0.contains(centre) }
+            }
             var lines = [ScreenText.Line]()
             for display in displays {
                 do {
                     lines += try await ScreenText.read(display)
+                } catch is CancellationError {
+                    return
                 } catch {
                     OSLog.main.error("click-text: reading the screen failed: \(String(describing: error), privacy: .public)")
                 }
-                guard !Task.isCancelled else {
+                guard !Task.isCancelled, NSWorkspace.shared.frontmostApplication == app else {
                     return
                 }
                 for text in texts {
-                    guard let rect = ScreenText.matches(of: text, in: lines, firstScreen: pointerScreen, within: visible).first else {
+                    let matches = ScreenText.matches(of: text, in: lines, firstScreen: pointerScreen,
+                                                     within: visible, wholeWords: true)
+                    guard let rect = matches.first(where: inApp) else {
                         continue
                     }
                     OSLog.main.log("click-text: clicking \(text, privacy: .public) after \(Int(Date().timeIntervalSince(start) * 1000)) ms")
-                    let mouse = inputWindow.mouse
-                    let back = NSEvent.mouseLocation
-                    let target = CGPoint(x: rect.midX, y: rect.midY)
-                    mouse.move(to: target)
-                    usleep(30000)
-                    mouse.click(button: .left, at: target)
-                    usleep(30000)
-                    mouse.move(to: back)
+                    await Self.waitForModifierRelease()
+                    guard !Task.isCancelled else {
+                        return
+                    }
+                    Self.click(at: CGPoint(x: rect.midX, y: rect.midY).convertToCG())
                     return
                 }
             }
             OSLog.main.log("click-text: no match for \(texts.joined(separator: ", "), privacy: .public)")
             NSSound.beep()
         }
+    }
+
+    /// Frames (Core Graphics coordinates) of the app's normal on-screen windows.
+    private static func windowFrames(of pid: pid_t) -> [CGRect] {
+        let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        return info.compactMap { window in
+            guard window[kCGWindowOwnerPID as String] as? pid_t == pid,
+                  window[kCGWindowLayer as String] as? Int == 0,
+                  let bounds = window[kCGWindowBounds as String] as? NSDictionary,
+                  let frame = CGRect(dictionaryRepresentation: bounds as CFDictionary) else {
+                return nil
+            }
+            return frame
+        }
+    }
+
+    /// The hotkey's modifiers (Caps Lock acts as Control) may still be held;
+    /// a Control-click would open a context menu. Waits up to a second.
+    private static func waitForModifierRelease() async {
+        let held: CGEventFlags = [.maskControl, .maskCommand, .maskAlternate, .maskShift]
+        for _ in 0..<50 {
+            guard !CGEventSource.flagsState(.combinedSessionState).intersection(held).isEmpty else {
+                return
+            }
+            try? await Task.sleep(nanoseconds: 20_000_000)
+        }
+    }
+
+    /// Left-clicks at `point` (Core Graphics coordinates) with no modifiers,
+    /// then puts the pointer back where it was.
+    private static func click(at point: CGPoint) {
+        let back = NSEvent.mouseLocation.convertToCG()
+        func post(_ type: CGEventType, at location: CGPoint) {
+            let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: location, mouseButton: .left)
+            event?.flags = []
+            event?.post(tap: .cghidEventTap)
+        }
+        post(.mouseMoved, at: point)
+        usleep(30000)
+        post(.leftMouseDown, at: point)
+        usleep(10000)
+        post(.leftMouseUp, at: point)
+        usleep(30000)
+        post(.mouseMoved, at: back)
     }
 
     // MARK: Testing and Previewing

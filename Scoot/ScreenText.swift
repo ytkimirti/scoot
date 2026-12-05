@@ -148,7 +148,9 @@ enum ScreenText {
     /// the words it covers: matches on `firstScreen` come first, each screen's
     /// in reading order. Matches outside `within` (the menu bar, the Dock:
     /// places the overlay doesn't cover) are left out.
-    static func matches(of query: String, in lines: [Line], firstScreen: CGRect? = nil, within visible: [CGRect]? = nil) -> [CGRect] {
+    /// With `wholeWords`, a match must not start or end inside a word ("Use
+    /// passkey" doesn't match "use passkeys").
+    static func matches(of query: String, in lines: [Line], firstScreen: CGRect? = nil, within visible: [CGRect]? = nil, wholeWords: Bool = false) -> [CGRect] {
         let needle = foldDotlessI(query.trimmingCharacters(in: .whitespaces))
         guard !needle.isEmpty else {
             return []
@@ -162,6 +164,13 @@ enum ScreenText {
             while let range = text.range(of: needle, options: [.caseInsensitive, .diacriticInsensitive], range: searchRange) {
                 let lower = text.distance(from: text.startIndex, to: range.lowerBound)
                 let upper = text.distance(from: text.startIndex, to: range.upperBound)
+                func isWordCharacter(_ c: Character) -> Bool { c.isLetter || c.isNumber }
+                if wholeWords,
+                   (range.lowerBound > text.startIndex && isWordCharacter(text[text.index(before: range.lowerBound)]))
+                    || (range.upperBound < text.endIndex && isWordCharacter(text[range.upperBound])) {
+                    searchRange = range.upperBound..<text.endIndex
+                    continue
+                }
                 let covered = line.words.filter { $0.range.overlaps(lower..<upper) }
                 if let first = covered.first {
                     let frame = covered.dropFirst().reduce(first.frame) { $0.union($1.frame) }
