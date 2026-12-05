@@ -55,6 +55,22 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         OSLog.main.log("Scoot: applicationDidFinishLaunching")
 
+        // `Scoot --click-text <text>...` asks the running Scoot (which holds the
+        // Screen Recording and Accessibility grants) to click the first visible
+        // match of the first text found, then quits. For hotkeys that click a
+        // fixed button, like 1Password's "Use passkey".
+        if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "--click-text") {
+            let texts = ProcessInfo.processInfo.arguments.dropFirst(index + 1).filter { !$0.hasPrefix("--") }
+            guard !texts.isEmpty else {
+                print("usage: Scoot --click-text <text> [<text>...]")
+                exit(1)
+            }
+            DistributedNotificationCenter.default().postNotificationName(
+                AppDelegate.clickTextNotification, object: texts.joined(separator: "\n"),
+                userInfo: nil, deliverImmediately: true)
+            exit(0)
+        }
+
         // Diagnostics: `Scoot --dump-search <text>` reads the screen and prints
         // where search mode would find the text, then quits.
         if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "--dump-search"),
@@ -173,6 +189,17 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         self.inputWindow.initializeCoreDataStructuresForGridBasedMovement()
 
         self.initializeChangeScreenParametersObserver()
+
+        DistributedNotificationCenter.default().addObserver(
+            forName: AppDelegate.clickTextNotification, object: nil, queue: .main
+        ) { [weak self] note in
+            guard let texts = (note.object as? String)?.split(separator: "\n").map(String.init) else {
+                return
+            }
+            Task { @MainActor in
+                self?.clickText(texts)
+            }
+        }
 
         #if DEBUG
         self.bringToForeground(using: .element)
@@ -482,6 +509,61 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             $0.backgroundColor = $0.backgroundColor == .clear ?
                 UserSettings.shared.secondaryColor.withAlphaComponent(0.3) :
                 .clear
+        }
+    }
+
+    // MARK: Clicking Text on Request
+
+    static let clickTextNotification = Notification.Name("com.kimirti.scoot.clickText")
+
+    private static var clickTextTask: Task<Void, Never>?
+
+    /// Reads the screens (the pointer's first) and clicks the first match of
+    /// the first text in `texts` that is visible, then puts the pointer back.
+    /// Beeps when nothing matches.
+    @MainActor
+    func clickText(_ texts: [String]) {
+        guard CGPreflightScreenCaptureAccess() else {
+            OSLog.main.error("click-text: no Screen Recording access")
+            NSSound.beep()
+            return
+        }
+        Self.clickTextTask?.cancel()
+        let pointerScreen = inputWindow.mouse.currentScreen?.frame
+        let all = ScreenText.Display.all
+        let displays = all.filter { $0.frame == pointerScreen } + all.filter { $0.frame != pointerScreen }
+        let visible = NSScreen.screens.map(\.visibleFrame)
+
+        Self.clickTextTask = Task { @MainActor in
+            let start = Date()
+            var lines = [ScreenText.Line]()
+            for display in displays {
+                do {
+                    lines += try await ScreenText.read(display)
+                } catch {
+                    OSLog.main.error("click-text: reading the screen failed: \(String(describing: error), privacy: .public)")
+                }
+                guard !Task.isCancelled else {
+                    return
+                }
+                for text in texts {
+                    guard let rect = ScreenText.matches(of: text, in: lines, firstScreen: pointerScreen, within: visible).first else {
+                        continue
+                    }
+                    OSLog.main.log("click-text: clicking \(text, privacy: .public) after \(Int(Date().timeIntervalSince(start) * 1000)) ms")
+                    let mouse = inputWindow.mouse
+                    let back = NSEvent.mouseLocation
+                    let target = CGPoint(x: rect.midX, y: rect.midY)
+                    mouse.move(to: target)
+                    usleep(30000)
+                    mouse.click(button: .left, at: target)
+                    usleep(30000)
+                    mouse.move(to: back)
+                    return
+                }
+            }
+            OSLog.main.log("click-text: no match for \(texts.joined(separator: ", "), privacy: .public)")
+            NSSound.beep()
         }
     }
 
